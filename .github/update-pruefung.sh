@@ -27,6 +27,11 @@ installieren() {
   npm ci --no-audit --no-fund && return 0
   echo "zweiter Versuch mit legacy-peer-deps"; npm ci --legacy-peer-deps --no-audit --no-fund
 }
+# Systemprogramme, die die App laut Dockerfile/nixpacks.toml braucht (feste Liste)
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  apt=(); for x in potrace ghostscript ffmpeg; do grep -qsw "$x" Dockerfile nixpacks.toml && apt+=("$x"); done
+  [ ${#apt[@]} -gt 0 ] && sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends "${apt[@]}" >/dev/null
+fi
 found=0
 while read -r lock; do
   d=$(dirname "$lock"); cd "$root/$d" || exit 1; [ -f package.json ] || continue; found=1
