@@ -32,6 +32,8 @@ if [ -n "${GITHUB_ACTIONS:-}" ]; then
   apt=(); for x in potrace ghostscript ffmpeg; do grep -qsw "$x" Dockerfile nixpacks.toml && apt+=("$x"); done
   [ ${#apt[@]} -gt 0 ] && sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends "${apt[@]}" >/dev/null
 fi
+# BUILD_NODE: Node-Version, mit der die App live gebaut wird
+bauen() { PATH="${BUILD_NODE:+$BUILD_NODE:}$PATH" env "${platz[@]}" "$@"; }
 found=0
 while read -r lock; do
   d=$(dirname "$lock"); cd "$root/$d" || exit 1; [ -f package.json ] || continue; found=1
@@ -41,9 +43,9 @@ while read -r lock; do
   esac
   for s in test build typecheck; do
     has $s || continue
-    if [ $s = build ] && ! env "${platz[@]}" $pm run build; then
+    if [ $s = build ] && ! bauen $pm run build; then
       # Manche Seiten brauchen echte Daten. Dann zaehlt: kompiliert der Code?
-      if grep -q '"next"' package.json; then run env "${platz[@]}" npx next build --experimental-build-mode compile; else echo "::error::$d: build fehlgeschlagen"; fail=1; fi
+      if grep -q '"next"' package.json; then run bauen npx next build --experimental-build-mode compile; else echo "::error::$d: build fehlgeschlagen"; fail=1; fi
     elif [ $s != build ]; then $pm run $s || run env "${platz[@]}" $pm run $s; fi
   done
 done < <(git ls-files | grep -E '(^|/)(package-lock\.json|pnpm-lock\.yaml)$')
